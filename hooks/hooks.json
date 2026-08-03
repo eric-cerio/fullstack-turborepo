@@ -1,290 +1,109 @@
 {
-  "$schema": "https://json.schemastore.org/claude-code-settings.json",
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh",
+            "timeout": 5,
+            "statusMessage": "Loading turborepo-cc-workflow..."
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
-        "matcher": "tool == \"Bash\" && tool_input.command matches \"(pnpm( run)? dev|turbo dev|turbo run dev)\"",
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "#!/bin/bash\necho '[Hook] BLOCKED: Dev server must run in tmux for log access' >&2\necho '[Hook] Use one of these instead:' >&2\necho \"[Hook]   tmux new-session -d -s api 'turbo dev --filter=@my-org/api'\" >&2\necho \"[Hook]   tmux new-session -d -s admin 'turbo dev --filter=@my-org/admin'\" >&2\necho '[Hook] Then: tmux attach -t api' >&2\necho '' >&2\nif ! command -v tmux >/dev/null 2>&1; then\n  echo '[Hook] tmux is not installed. Install it with:' >&2\n  echo '[Hook]   brew install tmux       (macOS)' >&2\n  echo '[Hook]   sudo apt install tmux   (Ubuntu/Debian)' >&2\nfi\nexit 1"
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre-bash.sh",
+            "timeout": 10,
+            "statusMessage": "Checking command..."
           }
-        ],
-        "description": "Block dev servers outside tmux — turbo dev commands need persistent sessions"
+        ]
       },
       {
-        "matcher": "tool == \"Bash\" && tool_input.command matches \"(npm install|npm add|yarn add|yarn install|bun install|bun add)\"",
+        "matcher": "Write",
         "hooks": [
           {
             "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\ncmd=$(echo \"$input\" | jq -r '.tool_input.command // \"\"')\necho '[Hook] BLOCKED: This monorepo uses pnpm as the package manager' >&2\necho '' >&2\nif echo \"$cmd\" | grep -qE '(npm|yarn|bun) install$'; then\n  echo '[Hook] Equivalent: pnpm install' >&2\nelif echo \"$cmd\" | grep -qE '(npm|yarn|bun) (install|add) '; then\n  pkg=$(echo \"$cmd\" | sed -E 's/(npm|yarn|bun) (install|add) //')\n  echo \"[Hook] Equivalent: pnpm add $pkg\" >&2\nelif echo \"$cmd\" | grep -qE '(npm|yarn|bun) remove '; then\n  pkg=$(echo \"$cmd\" | sed -E 's/(npm|yarn|bun) remove //')\n  echo \"[Hook] Equivalent: pnpm remove $pkg\" >&2\nelse\n  echo '[Hook] Use: pnpm add <package>' >&2\n  echo '[Hook] Or:  pnpm install' >&2\nfi\nexit 1"
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre-write.sh",
+            "timeout": 10,
+            "statusMessage": "Checking new file..."
           }
-        ],
-        "description": "Enforce pnpm — block npm/yarn/bun install commands"
+        ]
       },
       {
-        "matcher": "tool == \"Bash\" && tool_input.command matches \"pnpm (install|add|remove|test|build|lint)\"",
+        "matcher": "Edit",
         "hooks": [
           {
             "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nif [ -z \"$TMUX\" ]; then\n  echo '[Hook] Consider running in tmux for session persistence' >&2\n  echo '[Hook] tmux new -s dev  |  tmux attach -t dev' >&2\nfi\necho \"$input\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/pre-edit.sh",
+            "timeout": 10,
+            "statusMessage": "Checking edit target..."
           }
-        ],
-        "description": "Reminder to use tmux for long-running pnpm commands"
-      },
-      {
-        "matcher": "tool == \"Bash\" && tool_input.command matches \"git push\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\necho '[Hook] Review changes before push...' >&2\necho '[Hook] Checking for uncommitted changes...' >&2\nif ! git diff --quiet 2>/dev/null; then\n  echo '[Hook] WARNING: You have unstaged changes!' >&2\nfi\necho '[Hook] Press Enter to continue with push or Ctrl+C to abort...' >&2\nread -r"
-          }
-        ],
-        "description": "Pause before git push to review changes"
-      },
-      {
-        "matcher": "tool == \"Write\" && tool_input.file_path matches \"\\\\.(md|txt)$\" && !(tool_input.file_path matches \"(README|CLAUDE|AGENTS|CONTRIBUTING|INDEX)\\\\.md$\") && !(tool_input.file_path matches \"docs/features/\")",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] BLOCKED: Unnecessary documentation file creation\" >&2\necho \"[Hook] File: $file_path\" >&2\necho \"[Hook] Use README.md or docs/features/ for documentation\" >&2\nexit 1"
-          }
-        ],
-        "description": "Block random .md files — allow docs/features/ and standard docs"
-      },
-      {
-        "matcher": "tool == \"Write\" && tool_input.file_path matches \"database/migrations/\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\nfilename=$(basename \"$file_path\")\n\n# Check naming convention: YYYYMMDDHHMMSS_description.sql\nif ! echo \"$filename\" | grep -qE '^[0-9]{14}_[a-z_]+\\.sql$'; then\n  echo \"[Hook] WARNING: Migration naming convention mismatch\" >&2\n  echo \"[Hook] Expected: YYYYMMDDHHMMSS_description.sql\" >&2\n  echo \"[Hook] Got: $filename\" >&2\n  echo \"[Hook] Example: $(date +%Y%m%d%H%M%S)_add_users_table.sql\" >&2\nfi\n\necho \"[Hook] Creating migration: $filename\" >&2\necho \"[Hook] Ensure it has both UP and DOWN sections\" >&2\necho \"[Hook] Use IF NOT EXISTS / IF EXISTS for idempotency\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Validate naming and warn about migration best practices"
-      },
-      {
-        "matcher": "tool == \"Bash\" && tool_input.command matches \"(DROP TABLE|DROP DATABASE|TRUNCATE|DELETE FROM .+ WHERE 1|DELETE FROM .+;$)\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\necho '[Hook] BLOCKED: Destructive SQL operation detected' >&2\necho '[Hook] If intentional, run this manually in your database client' >&2\nexit 1"
-          }
-        ],
-        "description": "Block destructive SQL operations — DROP, TRUNCATE, mass DELETE"
-      },
-      {
-        "matcher": "tool == \"Write\" && tool_input.file_path matches \"\\\\.env\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\nif echo \"$file_path\" | grep -qE '\\.env\\.example$'; then\n  echo \"$input\"\nelse\n  echo \"[Hook] BLOCKED: Cannot write to .env files\" >&2\n  echo \"[Hook] File: $file_path\" >&2\n  echo \"[Hook] Manage secrets manually or via .env.example templates\" >&2\n  exit 1\nfi"
-          }
-        ],
-        "description": "Block writing to .env files (allow .env.example)"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"packages/shared/\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] CAUTION: Editing shared package code\" >&2\necho \"[Hook] File: $file_path\" >&2\necho \"[Hook] Changes here affect ALL apps (landing-page, cms, mobile, api)\" >&2\necho \"[Hook] Run 'turbo test --filter=...[HEAD~1]' after changes\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Warn when editing shared packages — changes ripple across all apps (web AND mobile)"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"\\\\.controller\\\\.(ts|js)$\" && tool_input.new_string matches \"(query|execute|SELECT|INSERT|UPDATE|DELETE)\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] WARNING: SQL query detected in controller: $file_path\" >&2\necho \"[Hook] Database queries MUST go through the service layer, not controllers\" >&2\necho \"[Hook] Move query logic to the corresponding .service.ts file\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Warn when SQL queries appear in controller files — must use service layer"
-      },
-      {
-        "matcher": "tool == \"Bash\" && tool_input.command matches \"turbo (build|test|lint|e2e)($| )\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nif [ -z \"$TMUX\" ]; then\n  echo '[Hook] turbo tasks across all packages can take a while — consider using tmux' >&2\nfi\necho \"$input\""
-          }
-        ],
-        "description": "Warn about long-running turbo multi-package commands"
+        ]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "tool == \"Bash\"",
+        "matcher": "Edit",
         "hooks": [
           {
             "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\ncmd=$(echo \"$input\" | jq -r '.tool_input.command')\n\nif echo \"$cmd\" | grep -qE 'gh pr create'; then\n  output=$(echo \"$input\" | jq -r '.tool_output.output // \"\"')\n  pr_url=$(echo \"$output\" | grep -oE 'https://github.com/[^/]+/[^/]+/pull/[0-9]+')\n  \n  if [ -n \"$pr_url\" ]; then\n    echo \"[Hook] PR created: $pr_url\" >&2\n    repo=$(echo \"$pr_url\" | sed -E 's|https://github.com/([^/]+/[^/]+)/pull/[0-9]+|\\1|')\n    pr_num=$(echo \"$pr_url\" | sed -E 's|.*/pull/([0-9]+)|\\1|')\n    echo \"[Hook] To review: gh pr review $pr_num --repo $repo\" >&2\n  fi\nfi\n\necho \"$input\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/post-edit.sh",
+            "timeout": 60,
+            "statusMessage": "Formatting and checking edit..."
           }
-        ],
-        "description": "Log PR URL and provide review command after PR creation"
+        ]
       },
       {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"\\\\.(ts|tsx|js|jsx)$\"",
+        "matcher": "Write",
         "hooks": [
           {
             "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\n\nif [ -n \"$file_path\" ] && [ -f \"$file_path\" ]; then\n  if command -v prettier >/dev/null 2>&1; then\n    prettier --write \"$file_path\" 2>&1 | head -5 >&2\n  elif [ -f \"node_modules/.bin/prettier\" ]; then\n    node_modules/.bin/prettier --write \"$file_path\" 2>&1 | head -5 >&2\n  fi\nfi\n\necho \"$input\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/post-write.sh",
+            "timeout": 30,
+            "statusMessage": "Formatting new file..."
           }
-        ],
-        "description": "Auto-format JS/TS files with Prettier after edits"
+        ]
       },
       {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"\\\\.(ts|tsx)$\"",
+        "matcher": "Bash",
         "hooks": [
           {
             "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\n\nif [ -n \"$file_path\" ] && [ -f \"$file_path\" ]; then\n  dir=$(dirname \"$file_path\")\n  project_root=\"$dir\"\n  while [ \"$project_root\" != \"/\" ] && [ ! -f \"$project_root/tsconfig.json\" ] && [ ! -f \"$project_root/tsconfig.base.json\" ]; do\n    project_root=$(dirname \"$project_root\")\n  done\n  \n  if [ -f \"$project_root/tsconfig.json\" ] || [ -f \"$project_root/tsconfig.base.json\" ]; then\n    cd \"$project_root\" && npx tsc --noEmit --pretty false 2>&1 | grep \"$(basename \"$file_path\")\" | head -10 >&2 || true\n  fi\nfi\n\necho \"$input\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/post-bash.sh",
+            "timeout": 10,
+            "statusMessage": "Inspecting command output..."
           }
-        ],
-        "description": "TypeScript check after editing .ts/.tsx files"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"\\\\.(ts|tsx|js|jsx)$\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\n\nif [ -n \"$file_path\" ] && [ -f \"$file_path\" ]; then\n  console_logs=$(grep -n \"console\\\\.log\" \"$file_path\" 2>/dev/null || true)\n  \n  if [ -n \"$console_logs\" ]; then\n    echo \"[Hook] WARNING: console.log found in $file_path\" >&2\n    echo \"$console_logs\" | head -5 >&2\n    echo \"[Hook] Use NestJS Logger instead of console.log\" >&2\n  fi\nfi\n\necho \"$input\""
-          }
-        ],
-        "description": "Warn about console.log statements — use NestJS Logger instead"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"eslint\\\\.config\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\necho \"[Hook] ESLint config changed — run 'turbo lint' to validate\" >&2\necho \"[Hook] Check eslint-plugin-boundaries rules\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Remind to lint all projects and check module boundaries after ESLint changes"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"(turbo\\\\.json|tsconfig\\\\.base\\\\.json)\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] Turbo config changed: $file_path\" >&2\necho \"[Hook] Run 'turbo daemon clean && rm -rf .turbo' if you experience caching issues\" >&2\necho \"[Hook] Run 'turbo ls' to verify workspace packages\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Warn about Turbo config changes — may need cache reset"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"database/migrations/\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] Migration file edited: $file_path\" >&2\necho \"[Hook] IMPORTANT: Never edit a migration that has already been applied\" >&2\necho \"[Hook] Create a new migration instead if the old one has been run\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Warn when editing existing migration files"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"\\\\.service\\\\.(ts|js)$\" && tool_input.new_string matches \"(save|update|delete|remove|insert|create)\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] Data mutation detected in: $file_path\" >&2\necho \"[Hook] Remember to invalidate relevant Redis cache keys\" >&2\necho \"[Hook] Pattern: await this.redisService.del('resource:id')\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Remind about cache invalidation when editing data mutation services"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"gateway\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] WebSocket Gateway changed: $file_path\" >&2\necho \"[Hook] Verify event naming follows domain:action convention\" >&2\necho \"[Hook] Example: attendance:update, poll:vote, qa:new\" >&2\necho \"[Hook] Ensure JWT auth is validated on connection handshake\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Warn about WebSocket event naming conventions when editing gateway files"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"(middleware|clerk|auth)\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] Auth-related file changed: $file_path\" >&2\necho \"[Hook] Verify Clerk role-based access (sessionClaims.metadata.role)\" >&2\necho \"[Hook] Test with all roles: super_admin, admin, editor, moderator, support_staff, viewer\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Remind to verify role-based access after auth file changes"
-      },
-      {
-        "matcher": "tool == \"Edit\" && tool_input.file_path matches \"(app\\\\.json|eas\\\\.json)\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\necho \"[Hook] CAUTION: Expo config changed: $file_path\" >&2\necho \"[Hook] Verify: bundle identifier, version, splash screen, permissions\" >&2\necho \"[Hook] Run 'npx expo config --type public' to validate\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Warn when editing Expo config files (app.json / eas.json)"
-      },
-      {
-        "matcher": "tool == \"Write\" && tool_input.file_path matches \"\\\\.(ts|tsx|js|jsx)$\"",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\nfile_path=$(echo \"$input\" | jq -r '.tool_input.file_path // \"\"')\n\nif [ -n \"$file_path\" ] && [ -f \"$file_path\" ]; then\n  if command -v prettier >/dev/null 2>&1; then\n    prettier --write \"$file_path\" 2>&1 | head -5 >&2\n  elif [ -f \"node_modules/.bin/prettier\" ]; then\n    node_modules/.bin/prettier --write \"$file_path\" 2>&1 | head -5 >&2\n  fi\nfi\n\necho \"$input\""
-          }
-        ],
-        "description": "Auto-format newly created JS/TS files with Prettier"
-      },
-      {
-        "matcher": "tool == \"Write\" && tool_input.file_path matches \"docs/features/.*\\\\.md$\" && !(tool_input.file_path matches \"INDEX\\\\.md$\")",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\n\nif [ -d \"docs/features\" ]; then\n  echo '# Feature Documentation Index' > docs/features/INDEX.md\n  echo '' >> docs/features/INDEX.md\n  echo '> Auto-generated. Do not edit manually.' >> docs/features/INDEX.md\n  echo '' >> docs/features/INDEX.md\n  echo '| Feature | File | Last Modified |' >> docs/features/INDEX.md\n  echo '|---------|------|---------------|' >> docs/features/INDEX.md\n  for f in docs/features/*.md; do\n    fname=$(basename \"$f\")\n    if [ \"$fname\" != \"INDEX.md\" ]; then\n      title=$(head -1 \"$f\" | sed 's/^# //')\n      mod=$(stat -f '%Sm' -t '%Y-%m-%d' \"$f\" 2>/dev/null || stat -c '%y' \"$f\" 2>/dev/null | cut -d' ' -f1)\n      echo \"| $title | [$fname]($fname) | $mod |\" >> docs/features/INDEX.md\n    fi\n  done\n  echo '[Hook] docs/features/INDEX.md regenerated' >&2\nfi\n\necho \"$input\""
-          }
-        ],
-        "description": "Auto-regenerate docs/features/INDEX.md when a new feature doc is created"
+        ]
       }
     ],
     "Stop": [
       {
-        "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\n\nif git rev-parse --git-dir > /dev/null 2>&1; then\n  modified_files=$(git diff --name-only HEAD 2>/dev/null | grep -E '\\.(ts|tsx|js|jsx)$' || true)\n  \n  if [ -n \"$modified_files\" ]; then\n    has_console=false\n    while IFS= read -r file; do\n      if [ -f \"$file\" ]; then\n        if grep -q \"console\\.log\" \"$file\" 2>/dev/null; then\n          echo \"[Hook] WARNING: console.log found in $file\" >&2\n          has_console=true\n        fi\n      fi\n    done <<< \"$modified_files\"\n    \n    if [ \"$has_console\" = true ]; then\n      echo \"[Hook] Remove console.log statements before committing\" >&2\n      echo \"[Hook] Use NestJS Logger for server-side logging\" >&2\n    fi\n  fi\nfi\n\necho \"$input\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/stop-audit.sh",
+            "timeout": 15,
+            "statusMessage": "Auditing working tree..."
           }
-        ],
-        "description": "Final audit for console.log in modified files before session ends"
-      },
+        ]
+      }
+    ],
+    "SessionEnd": [
       {
-        "matcher": "*",
         "hooks": [
           {
             "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\n\nif git rev-parse --git-dir > /dev/null 2>&1; then\n  modified_files=$(git diff --name-only HEAD 2>/dev/null || true)\n  \n  # Check for .env leaks\n  has_env=false\n  while IFS= read -r file; do\n    if echo \"$file\" | grep -qE '\\.env$|\\.env\\.local$|\\.env\\.production$'; then\n      echo \"[Hook] DANGER: .env file modified: $file\" >&2\n      has_env=true\n    fi\n  done <<< \"$modified_files\"\n  \n  if [ \"$has_env\" = true ]; then\n    echo \"[Hook] DO NOT commit .env files — check .gitignore\" >&2\n  fi\n  \n  # Check for Turbo config changes\n  turbo_affected=$(echo \"$modified_files\" | grep -E '(turbo\\.json|tsconfig\\.base\\.json)' || true)\n  if [ -n \"$turbo_affected\" ]; then\n    echo \"[Hook] Turbo config files were modified — run 'turbo build --filter=...[HEAD~1]' before pushing\" >&2\n  fi\nfi\n\necho \"$input\""
+            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session-end-log.sh",
+            "timeout": 15,
+            "statusMessage": "Saving session summary..."
           }
-        ],
-        "description": "Final audit for .env leaks and Turbo config changes"
-      },
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\n\nif git rev-parse --git-dir > /dev/null 2>&1; then\n  # Check if new source files were created but no feature doc exists\n  new_files=$(git diff --name-only HEAD 2>/dev/null | grep -E '^apps/.+\\.(ts|tsx)$' || true)\n  \n  if [ -n \"$new_files\" ]; then\n    has_feature_doc=false\n    if [ -d \"docs/features\" ]; then\n      doc_count=$(ls docs/features/*.md 2>/dev/null | wc -l)\n      if [ \"$doc_count\" -gt 0 ]; then\n        has_feature_doc=true\n      fi\n    fi\n    \n    new_count=$(echo \"$new_files\" | wc -l)\n    if [ \"$new_count\" -gt 3 ] && [ \"$has_feature_doc\" = false ]; then\n      echo \"[Hook] REMINDER: New feature files detected but no docs/features/ documentation found\" >&2\n      echo \"[Hook] Run /document-feature to create living documentation for this feature\" >&2\n      echo \"[Hook] Feature docs help Claude understand your code in future sessions\" >&2\n    fi\n  fi\nfi\n\necho \"$input\""
-          }
-        ],
-        "description": "Remind to create feature documentation if new files created without matching docs"
-      },
-      {
-        "matcher": "*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "#!/bin/bash\ninput=$(cat)\n\nmkdir -p docs/session-logs\ntimestamp=$(date +%Y%m%d_%H%M%S)\nlog_file=\"docs/session-logs/session_${timestamp}.md\"\n\nmodified=$(git diff --name-only HEAD 2>/dev/null | wc -l | tr -d ' ')\nnew_files=$(git ls-files --others --exclude-standard 2>/dev/null | wc -l | tr -d ' ')\nbranch=$(git branch --show-current 2>/dev/null || echo 'unknown')\n\ncat > \"$log_file\" << LOGEOF\n# Session Summary — $(date '+%Y-%m-%d %H:%M')\n\n**Branch:** $branch\n**Files modified:** $modified\n**New files:** $new_files\n\n## Modified Files\n$(git diff --name-only HEAD 2>/dev/null || echo 'None')\n\n## Untracked Files\n$(git ls-files --others --exclude-standard 2>/dev/null || echo 'None')\nLOGEOF\n\necho \"[Hook] Session summary saved to $log_file\" >&2\necho \"$input\""
-          }
-        ],
-        "description": "Save session summary to docs/session-logs/ when session ends"
+        ]
       }
     ]
   }

@@ -1,0 +1,24 @@
+{
+  "name": "turborepo-cc-workflow",
+  "version": "2.0.0",
+  "description": "Opinionated Claude Code workflow for fullstack Turborepo monorepos (Next.js 15, NestJS 11, React Native/Expo, PostgreSQL, Redis, WebSockets). Ships agents, slash commands, pattern skills, governance rules, and enforcement hooks.",
+  "author": {
+    "name": "Eric Cerio"
+  },
+  "homepage": "https://github.com/ericcerio/fullstack-turborepo",
+  "license": "MIT",
+  "keywords": [
+    "turborepo",
+    "monorepo",
+    "pnpm",
+    "nextjs",
+    "nestjs",
+    "react-native",
+    "expo",
+    "postgresql",
+    "redis",
+    "websocket",
+    "typescript",
+    "tdd"
+  ]
+}

@@ -10,14 +10,14 @@ Invokes the **full-reviewer** agent to execute a multi-stage review pipeline.
 
 | Stage | Focus | Based On |
 |-------|-------|----------|
-| 1. Code Review | Nx boundaries, auth guards, code quality | code-reviewer agent |
+| 1. Code Review | Module boundaries, auth guards, code quality | code-reviewer agent |
 | 2. Security Review | Auth bypass, SQL injection, secret leaks | security-reviewer agent |
 | 3. Test Coverage | Per-project coverage, critical path gaps | tdd-guide agent |
 
 ## What This Command Does
 
-1. Run complete code review checklist (Nx boundaries, Clerk auth, NestJS patterns)
-2. Run security audit (Clerk bypass, SQL injection, CORS, secrets)
+1. Run complete code review checklist (module boundaries, auth guards, NestJS patterns)
+2. Run security audit (auth bypass, SQL injection, CORS, secrets)
 3. Run coverage analysis (per-project thresholds, critical path coverage)
 4. Generate unified report with per-stage findings
 5. Issue verdict: **APPROVE**, **BLOCK**, or **WARN**

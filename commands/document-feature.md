@@ -9,13 +9,13 @@ Invokes the **feature-documenter** agent to create per-feature documentation.
 ## What This Command Does
 
 1. **Analyze Implementation** — Check git diff to identify what was built
-2. **Identify Scope** — Which Nx projects, API endpoints, migrations were involved
+2. **Identify Scope** — Which workspace packages, API endpoints, migrations were involved
 3. **Write Feature Doc** — Create `docs/features/<feature-name>.md` with:
    - Overview and purpose
-   - Architecture (affected apps/libs, data flow)
+   - Architecture (affected apps/packages, data flow)
    - Key files with their roles
    - API endpoints (method, path, auth role, description)
-   - Clerk role access matrix
+   - Role access matrix
    - Database changes and migration references
    - Testing commands and test file locations
    - Edge cases and known limitations

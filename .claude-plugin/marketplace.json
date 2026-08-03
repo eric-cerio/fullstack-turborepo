@@ -1,0 +1,33 @@
+{
+  "name": "turborepo-cc-workflow",
+  "owner": {
+    "name": "Eric Cerio",
+    "url": "https://github.com/ericcerio"
+  },
+  "metadata": {
+    "description": "Governance workflow for fullstack Turborepo monorepos. Agents, commands, pattern skills, rules, and hooks.",
+    "version": "2.0.0"
+  },
+  "plugins": [
+    {
+      "name": "turborepo-cc-workflow",
+      "source": "./",
+      "description": "Opinionated Claude Code workflow for fullstack Turborepo monorepos (Next.js 15, NestJS 11, React Native/Expo, PostgreSQL, Redis, WebSockets). Ships agents, slash commands, pattern skills, governance rules, and enforcement hooks.",
+      "version": "2.0.0",
+      "category": "workflow",
+      "tags": [
+        "turborepo",
+        "monorepo",
+        "pnpm",
+        "nextjs",
+        "nestjs",
+        "react-native",
+        "postgresql",
+        "redis",
+        "websocket"
+      ],
+      "license": "MIT",
+      "homepage": "https://github.com/ericcerio/fullstack-turborepo"
+    }
+  ]
+}

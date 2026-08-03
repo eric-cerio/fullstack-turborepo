@@ -5,6 +5,42 @@ All notable changes to the Turborepo Fullstack Monorepo Governance Framework wil
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-08-02
+
+Converted the framework from a copy-in file bundle into an installable Claude Code plugin.
+
+### Added
+- `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json` — the repo root is now the plugin, installable with `/plugin marketplace add ericcerio/fullstack-turborepo`
+- `/onboard` command — validates the workspace and scaffolds `CLAUDE.md`, `config.yml`, `config/overrides.yml`, and the required directories
+- `/diagnose` command — self-tests plugin integrity, required tooling, and onboarding state
+- `hooks/_lib.sh` — shared hook helpers (`hook_read`, `hook_field`, `hook_warn`, `hook_block`, `hook_find_up`, `hook_prettier_bin`)
+- `SessionStart` hook — reports plugin version, missing `turbo.json`, non-pnpm lockfiles, and un-onboarded workspaces
+- `SessionEnd` hook — writes the session summary
+- `templates/` directory for files scaffolded into consuming projects
+
+### Fixed
+- **Hooks never fired.** Every matcher used an unsupported expression syntax (`tool == "Bash" && tool_input.command matches "..."`). Claude Code matchers are tool-name patterns, so all 28 hook entries silently no-opped. Rewritten as tool-name matchers dispatching to 9 scripts.
+- **Blocking hooks did not block.** They used `exit 1`, which is a non-blocking error. Blocking requires `exit 2`.
+- **`git push` hook would hang.** It called `read -r` with no TTY available. Now a non-blocking warning about unstaged and uncommitted changes.
+- **Session logs were written once per assistant turn**, not once per session, because they ran on `Stop`. Moved to `SessionEnd`, and skipped entirely when nothing changed.
+- **Skills were undiscoverable.** Flat `skills/*.md` files are ignored by Claude Code; each is now `skills/<name>/SKILL.md`.
+- Stale Nx references (left over from the v1.1.0 Turborepo migration) removed from 8 agent, command, rule, and skill files.
+- Hard-coded Clerk references made provider-neutral in all commands, the security-reviewer agent, and the NestJS/Next.js skill descriptions, matching `auth_provider: jwt`.
+
+### Changed
+- **BREAKING**: installation is now `/plugin install` + `/onboard` instead of `bash bin/init.sh <target>`
+- **BREAKING**: `bin/` removed — `init.sh` → `scripts/init-workspace.sh`, `validate.sh` → `scripts/validate-plugin.sh`
+- **BREAKING**: `skills/<name>.md` → `skills/<name>/SKILL.md`
+- **BREAKING**: `examples/CLAUDE.md` → `templates/CLAUDE.md`
+- Agents, rules, commands, skills, and hooks are no longer copied into consuming projects — they are read from the installed plugin. Only `CLAUDE.md`, `config.yml`, and `config/overrides.yml` are scaffolded.
+- The post-edit TypeScript check is now opt-in via `TURBO_CC_TSC_ON_EDIT=1`; running `tsc --noEmit` on every edit stalled large workspaces
+- The stray-documentation guard now allows anything under `docs/`, not just `docs/features/`
+- Validator extended to check manifest agreement, name/filename matches, skill directory layout, and hook script existence and executability
+
+### Removed
+- `bin/` directory
+- `examples/CLAUDE.md` (moved to `templates/`)
+
 ## [1.2.0] - 2026-02-24
 
 ### Added

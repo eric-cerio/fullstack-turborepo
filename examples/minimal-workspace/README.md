@@ -30,9 +30,16 @@ This is a skeleton Turborepo workspace showing the expected directory structure 
 This is a reference skeleton, not a runnable project. To create a real workspace:
 
 ```bash
-npx create-turbo@latest my-monorepo
+pnpm dlx create-turbo@latest my-monorepo
 cd my-monorepo
-bash /path/to/governance-framework/bin/init.sh .
+```
+
+Then, from Claude Code inside that workspace:
+
+```
+/plugin marketplace add ericcerio/fullstack-turborepo
+/plugin install turborepo-cc-workflow
+/onboard
 ```
 
 ## Key Configuration

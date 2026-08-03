@@ -4,11 +4,11 @@ A production-ready governance framework for managing fullstack Turborepo monorep
 
 ## What This Is
 
-This is **not** an application — it's a **framework and knowledge base** you drop into your Turborepo monorepo to get:
+This is **not** an application — it's a **Claude Code plugin** you install into your Turborepo monorepo to get:
 
 - **16 specialized AI agents** for planning, reviewing, testing, mobile, real-time, and database architecture
-- **17 slash commands** for common workflows (`/plan`, `/tdd`, `/code-review`, `/mobile-review`, `/db-review`, etc.)
-- **~35 automation hooks** that enforce standards in real-time
+- **19 slash commands** for common workflows (`/plan`, `/tdd`, `/code-review`, `/mobile-review`, `/db-review`, etc.)
+- **10 enforcement hooks** covering package-manager policy, secret protection, formatting, and session auditing
 - **12 technology skill guides** covering NestJS, Next.js, React Native, JWT, PostgreSQL, Redis, WebSocket, and more
 - **10 governance rules** for code style, security, testing, and architecture
 - **Configurable thresholds** with environment-based overrides
@@ -36,48 +36,63 @@ This is **not** an application — it's a **framework and knowledge base** you d
 - [Claude Code CLI](https://claude.ai/claude-code) installed and authenticated
 - An existing Turborepo monorepo (or create one with `npx create-turbo`)
 - pnpm installed (`npm install -g pnpm`)
+- `jq` — **required**; every hook exits silently without it (`brew install jq`)
+- `tmux` — required by the dev-server hook (`brew install tmux`)
 
-### 2. Install the Framework
+### 2. Install the Plugin
 
-Use the init script to install automatically:
+From Claude Code, inside your Turborepo monorepo:
 
-```bash
-# From your Turborepo monorepo root
-bash <path-to-this-repo>/bin/init.sh .
-
-# Or preview first with dry run
-bash <path-to-this-repo>/bin/init.sh --dry-run .
+```
+/plugin marketplace add ericcerio/fullstack-turborepo
+/plugin install turborepo-cc-workflow
 ```
 
-The init script will:
+To develop against a local checkout instead:
 
-- Detect your Turborepo workspace
-- Copy all framework directories (agents, rules, commands, skills, hooks)
-- Copy `config.yml` and `config/overrides.yml`
-- Create required directories (`docs/features/`, `docs/session-logs/`, `database/migrations/`)
-- Set up Claude Code hooks via symlink
+```
+/plugin marketplace add /path/to/fullstack-turborepo
+/plugin install turborepo-cc-workflow
+```
 
-### 3. Configure
+### 3. Onboard the Workspace
+
+```
+/onboard
+```
+
+This validates the workspace and scaffolds what the plugin needs:
+
+- Confirms `turbo.json` exists and pnpm is the package manager
+- Creates `CLAUDE.md` from the bundled template (never overwrites an existing one)
+- Creates `config.yml` and `config/overrides.yml`
+- Creates `docs/features/`, `docs/session-logs/`, `database/migrations/`
+
+Agents, rules, commands, skills, and hooks all live inside the plugin — they are
+**not** copied into your repository.
+
+### 4. Configure
 
 ```bash
-# Adjust stack settings and thresholds
+# App names, roles, and quality thresholds
 edit config.yml
 
-# Set your environment profile (development/staging/production)
+# Environment profile (development/staging/production)
 edit config/overrides.yml
 
-# Customize the project CLAUDE.md
+# Project-specific instructions
 edit CLAUDE.md
 ```
 
-### 4. Validate
+### 5. Verify
 
-```bash
-# Verify the framework is installed correctly
-bash bin/validate.sh
+```
+/diagnose
 ```
 
-### 5. Start Using It
+Checks plugin integrity, required tooling, and workspace onboarding state.
+
+### 6. Start Using It
 
 Open Claude Code in your monorepo and use the slash commands:
 
@@ -92,6 +107,10 @@ Open Claude Code in your monorepo and use the slash commands:
 ## Project Structure
 
 ```
+├── .claude-plugin/   # Plugin manifests
+│   ├── plugin.json           # Plugin identity + version
+│   └── marketplace.json      # Lets the repo be added as a marketplace
+│
 ├── agents/           # 16 AI agent prompt templates
 │   ├── planner.md            # Feature planning (Opus)
 │   ├── architect.md          # System design (Opus)
@@ -117,12 +136,14 @@ Open Claude Code in your monorepo and use the slash commands:
 │   ├── testing.md            # 80% coverage, TDD mandatory
 │   ├── performance.md        # Model selection, caching
 │   ├── patterns.md           # API response, DTO, pagination
-│   ├── security.md           # Clerk guards, secrets, CORS
+│   ├── security.md           # Auth guards, secrets, CORS
 │   ├── documentation.md      # Feature doc requirements
 │   ├── agents.md             # Agent orchestration workflow
 │   └── hooks.md              # Hook types and descriptions
 │
-├── commands/         # 17 slash command definitions
+├── commands/         # 19 slash command definitions
+│   ├── onboard.md            # /onboard
+│   ├── diagnose.md           # /diagnose
 │   ├── plan.md               # /plan
 │   ├── tdd.md                # /tdd
 │   ├── code-review.md        # /code-review
@@ -142,25 +163,38 @@ Open Claude Code in your monorepo and use the slash commands:
 │   └── db-review.md          # /db-review
 │
 ├── skills/           # 12 technology pattern libraries
-│   ├── turborepo-patterns.md
-│   ├── nextjs-patterns.md
-│   ├── nestjs-patterns.md
-│   ├── clerk-auth-patterns.md
-│   ├── shadcn-tailwind-patterns.md
-│   ├── sql-migration-patterns.md
-│   ├── coding-standards.md
-│   ├── react-native-expo-patterns.md
-│   ├── jwt-auth-patterns.md
-│   ├── postgresql-patterns.md
-│   ├── redis-patterns.md
-│   └── websocket-patterns.md
+│   ├── turborepo-patterns/SKILL.md
+│   ├── nextjs-patterns/SKILL.md
+│   ├── nestjs-patterns/SKILL.md
+│   ├── clerk-auth-patterns/SKILL.md
+│   ├── shadcn-tailwind-patterns/SKILL.md
+│   ├── sql-migration-patterns/SKILL.md
+│   ├── coding-standards/SKILL.md
+│   ├── react-native-expo-patterns/SKILL.md
+│   ├── jwt-auth-patterns/SKILL.md
+│   ├── postgresql-patterns/SKILL.md
+│   ├── redis-patterns/SKILL.md
+│   └── websocket-patterns/SKILL.md
 │
-├── hooks/            # Claude Code hook definitions
-│   └── hooks.json            # ~35 hooks (PreToolUse, PostToolUse, Stop)
+├── hooks/            # Claude Code hooks
+│   ├── hooks.json            # Event wiring
+│   ├── _lib.sh               # Shared helpers
+│   ├── session-start.sh      # SessionStart: version + workspace check
+│   ├── pre-bash.sh           # PreToolUse/Bash: pnpm, dev-server, SQL guards
+│   ├── pre-write.sh          # PreToolUse/Write: .env + stray-doc guards
+│   ├── pre-edit.sh           # PreToolUse/Edit: shared-package, SQL-in-controller
+│   ├── post-edit.sh          # PostToolUse/Edit: format + advisories
+│   ├── post-write.sh         # PostToolUse/Write: format + feature INDEX
+│   ├── post-bash.sh          # PostToolUse/Bash: PR review link
+│   ├── stop-audit.sh         # Stop: console.log, .env, config drift
+│   └── session-end-log.sh    # SessionEnd: session summary
 │
-├── bin/              # Scripts
-│   ├── init.sh               # Install framework into Turborepo workspace
-│   └── validate.sh           # Validate framework consistency
+├── scripts/          # Maintenance scripts
+│   ├── init-workspace.sh     # Backs /onboard
+│   └── validate-plugin.sh    # Backs /diagnose
+│
+├── templates/        # Scaffolded into consuming projects
+│   └── CLAUDE.md             # Project instructions template
 │
 ├── config.yml        # Framework configuration (stack, thresholds)
 ├── config/           # Extended configuration
@@ -170,7 +204,6 @@ Open Claude Code in your monorepo and use the slash commands:
 │   └── full-review.yml       # Code + security + coverage pipeline
 │
 ├── examples/         # Reference files
-│   ├── CLAUDE.md             # Example CLAUDE.md for target projects
 │   └── minimal-workspace/    # Skeleton Turborepo workspace structure
 │
 ├── docs/
@@ -195,7 +228,7 @@ The framework enforces a structured workflow for every feature:
 | 1 | `/plan` | Planner agent analyzes the workspace, identifies affected packages, and creates a step-by-step plan |
 | 2 | `/tdd` | TDD guide generates failing tests first (RED), then you implement (GREEN), then refactor (IMPROVE) |
 | 3 | implement | Write code following the plan — hooks auto-format, type-check, and warn in real-time |
-| 4 | `/code-review` | Reviewer checks module boundaries, Clerk guards, test coverage, and coding standards |
+| 4 | `/code-review` | Reviewer checks module boundaries, auth guards, test coverage, and coding standards |
 | 5 | `/document-feature` | Documenter creates living docs in `docs/features/` (INDEX.md auto-generated) |
 | 6 | commit | Conventional commit format: `feat(admin): add user management dashboard` |
 
@@ -237,7 +270,7 @@ Hooks run automatically during Claude Code sessions to enforce standards:
 | Writing `.env` files | **BLOCKED** — use `.env.example` templates |
 | Destructive SQL (DROP, TRUNCATE) | **BLOCKED** — run manually if intentional |
 | Migration naming | **WARNING** — shows correct example with timestamp |
-| `git push` | **PAUSE** — review changes before pushing |
+| `git push` | **WARNING** — flags unstaged or uncommitted changes |
 | Random `.md` creation | **BLOCKED** — use `docs/features/` or standard docs |
 
 ### PostToolUse (After Actions)
@@ -245,7 +278,7 @@ Hooks run automatically during Claude Code sessions to enforce standards:
 | Hook | Behavior |
 |------|----------|
 | Edit `.ts/.tsx/.js/.jsx` | Auto-format with Prettier |
-| Edit `.ts/.tsx` | TypeScript type-checking |
+| Edit `.ts/.tsx` | TypeScript type-checking — **opt-in**, set `TURBO_CC_TSC_ON_EDIT=1` |
 | Edit source files | Warn about `console.log` |
 | Edit ESLint config | Remind to lint all packages |
 | Edit Turbo config | Warn about cache invalidation |
@@ -255,14 +288,29 @@ Hooks run automatically during Claude Code sessions to enforce standards:
 | Edit WebSocket gateway files | Remind about event naming conventions + JWT auth |
 | Create feature doc | Auto-regenerate `docs/features/INDEX.md` |
 
-### Stop (Session End)
+### Stop (After Each Turn)
 
 | Hook | Behavior |
 |------|----------|
-| Session ends | Audit for `console.log` in modified files |
-| Session ends | Scan for `.env` file modifications |
-| Session ends | Remind to document features if new files created |
-| Session ends | Save session summary to `docs/session-logs/` |
+| Turn ends | Audit for `console.log` in modified files |
+| Turn ends | Scan for `.env` file modifications |
+| Turn ends | Warn when Turbo config changed without a rebuild |
+| Turn ends | Remind to document features if new files created |
+
+### SessionEnd (Session Close)
+
+| Hook | Behavior |
+|------|----------|
+| Session ends | Save one session summary to `docs/session-logs/` |
+
+Session logging runs on `SessionEnd`, not `Stop` — `Stop` fires after every
+assistant turn and would otherwise write a log file per exchange.
+
+### SessionStart (Session Open)
+
+| Hook | Behavior |
+|------|----------|
+| Session starts | Report plugin version, missing `turbo.json`, non-pnpm lockfiles, and un-onboarded workspaces |
 
 ## Configuration
 
@@ -271,7 +319,7 @@ Hooks run automatically during Claude Code sessions to enforce standards:
 Central configuration for stack, thresholds, and conventions:
 
 ```yaml
-version: "1.2.0"
+version: "2.0.0"
 stack:
   auth_provider: jwt
   frontend: nextjs-15
@@ -299,19 +347,21 @@ Set the active profile in `config/overrides.yml` under `active_profile`.
 
 ## Validation
 
-Run the framework validator to check consistency:
+Run `/diagnose` from Claude Code, or invoke the validator directly:
 
 ```bash
-bash bin/validate.sh
+bash scripts/validate-plugin.sh
 ```
 
 This checks:
 
-- Agent YAML frontmatter (required fields, valid model values)
+- `plugin.json` / `marketplace.json` parse, required fields, and name agreement
+- Agent YAML frontmatter (required fields, name/filename match, valid model)
 - Command definitions (frontmatter, description)
-- `hooks.json` syntax and completeness
-- Config files existence and version field
-- Required directories
+- Skills are `skills/<name>/SKILL.md` directories with matching frontmatter
+- `hooks.json` syntax, plus every referenced script existing and executable
+- Bash syntax on every bundled script
+- Config files and the `templates/CLAUDE.md` scaffold
 
 ## Versioning
 
@@ -323,27 +373,56 @@ Current version is defined in `config.yml` under the `version` field.
 
 ### Adapting to Your Stack
 
-1. **Different auth provider?** — Edit [skills/jwt-auth-patterns.md](skills/jwt-auth-patterns.md) and [rules/security.md](rules/security.md)
-2. **Different frontend?** — Edit [skills/nextjs-patterns.md](skills/nextjs-patterns.md) and update app structure in [examples/CLAUDE.md](examples/CLAUDE.md)
-3. **Different backend?** — Edit [skills/nestjs-patterns.md](skills/nestjs-patterns.md) and update patterns in [rules/patterns.md](rules/patterns.md)
-4. **Different DB?** — Edit [skills/postgresql-patterns.md](skills/postgresql-patterns.md) and [skills/sql-migration-patterns.md](skills/sql-migration-patterns.md)
-5. **No mobile?** — Remove [skills/react-native-expo-patterns.md](skills/react-native-expo-patterns.md) and [agents/mobile-specialist.md](agents/mobile-specialist.md)
-6. **No real-time?** — Remove [skills/websocket-patterns.md](skills/websocket-patterns.md) and [agents/realtime-architect.md](agents/realtime-architect.md)
+Fork the plugin repository and edit the bundled files — they are not copied into
+consuming projects, so changes propagate to every workspace on the next install.
+
+1. **Different auth provider?** — Edit [skills/jwt-auth-patterns/SKILL.md](skills/jwt-auth-patterns/SKILL.md) and [rules/security.md](rules/security.md)
+2. **Different frontend?** — Edit [skills/nextjs-patterns/SKILL.md](skills/nextjs-patterns/SKILL.md) and update app structure in [templates/CLAUDE.md](templates/CLAUDE.md)
+3. **Different backend?** — Edit [skills/nestjs-patterns/SKILL.md](skills/nestjs-patterns/SKILL.md) and update patterns in [rules/patterns.md](rules/patterns.md)
+4. **Different DB?** — Edit [skills/postgresql-patterns/SKILL.md](skills/postgresql-patterns/SKILL.md) and [skills/sql-migration-patterns/SKILL.md](skills/sql-migration-patterns/SKILL.md)
+5. **No mobile?** — Remove [skills/react-native-expo-patterns/](skills/react-native-expo-patterns/) and [agents/mobile-specialist.md](agents/mobile-specialist.md)
+6. **No real-time?** — Remove [skills/websocket-patterns/](skills/websocket-patterns/) and [agents/realtime-architect.md](agents/realtime-architect.md)
 
 ### Adding Custom Hooks
 
-Edit [hooks/hooks.json](hooks/hooks.json) following the pattern:
+`matcher` is a **tool-name pattern** (`Bash`, `Edit`, `Edit|Write`), not an
+expression. Conditions on the file path or command belong inside the script,
+which receives the hook payload as JSON on stdin.
+
+Add the wiring in [hooks/hooks.json](hooks/hooks.json):
 
 ```json
 {
-  "matcher": "tool == \"Edit\" && tool_input.file_path matches \"your-pattern\"",
+  "matcher": "Edit",
   "hooks": [{
     "type": "command",
-    "command": "#!/bin/bash\necho '[Hook] Your message' >&2\necho \"$(cat)\""
-  }],
-  "description": "What this hook does"
+    "command": "${CLAUDE_PLUGIN_ROOT}/hooks/my-check.sh",
+    "timeout": 10,
+    "statusMessage": "Running my check..."
+  }]
 }
 ```
+
+Then write `hooks/my-check.sh`:
+
+```bash
+#!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/_lib.sh"
+hook_read
+
+file_path="$(hook_field '.tool_input.file_path')"
+case "$file_path" in
+  *your-pattern*)
+    hook_warn "Your advisory message"      # exit 0, tool proceeds
+    # hook_block "Reason the call is denied"   # exit 2, tool is blocked
+    ;;
+esac
+exit 0
+```
+
+Exit codes matter: **0** allows the call (stderr is shown to the user), **2**
+blocks it and feeds stderr back to Claude as the reason. Any other code is a
+non-blocking error. Make the script executable (`chmod +x`).
 
 ### Adding Custom Agents
 
