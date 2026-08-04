@@ -1,5 +1,5 @@
 ---
-description: Sync project documentation from source of truth. Updates READMEs, API docs, and environment variable docs across the Nx monorepo.
+description: Sync project documentation from source of truth. Updates READMEs, API docs, and environment variable docs across the Turborepo monorepo.
 ---
 
 # Update Docs Command

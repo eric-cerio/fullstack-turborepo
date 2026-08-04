@@ -1,6 +1,6 @@
 ---
 name: nestjs-patterns
-description: NestJS 11 patterns for the Nx monorepo API. Covers modules, controllers, services, guards, interceptors, DTOs with class-validator, and Clerk auth integration.
+description: NestJS 11 patterns for the Turborepo monorepo API. Covers modules, controllers, services, guards, interceptors, DTOs with class-validator, and auth guard integration.
 ---
 
 # NestJS 11 Patterns

@@ -1,6 +1,6 @@
 ---
 name: nextjs-patterns
-description: Next.js 15 patterns for the Nx monorepo frontend apps. Covers App Router, Server/Client Components, Clerk middleware, shadcn/ui usage, and multi-app architecture.
+description: Next.js 15 patterns for the Turborepo monorepo frontend apps. Covers App Router, Server/Client Components, auth middleware, shadcn/ui usage, and multi-app architecture.
 ---
 
 # Next.js 15 Patterns

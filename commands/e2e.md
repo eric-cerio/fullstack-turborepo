@@ -1,5 +1,5 @@
 ---
-description: Generate and run Playwright E2E tests for specific app (admin, partner, or resident). Tests with Clerk auth mocking, role-based access, and cross-app security.
+description: Generate and run Playwright E2E tests for specific app (admin, partner, or resident). Tests with auth mocking, role-based access, and cross-app security.
 ---
 
 # E2E Command
@@ -10,7 +10,7 @@ Invokes the **e2e-runner** agent for Playwright E2E testing per app.
 
 1. Identify target app (admin, partner, or resident)
 2. Generate Playwright tests using Page Object Model
-3. Mock Clerk authentication for the target role
+3. Mock authentication (JWT) for the target role
 4. Run tests: `turbo e2e --filter=@my-org/<app>-e2e`
 5. Capture artifacts (screenshots, videos, traces)
 6. Test cross-role access denial

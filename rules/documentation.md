@@ -8,7 +8,7 @@ After completing ANY feature implementation, you MUST run the **feature-document
 
 Claude has no memory between sessions. Feature documentation in `docs/features/` is Claude's only way to understand:
 - What a feature does and why it was built
-- Which Nx projects are involved
+- Which workspace packages are involved
 - What API endpoints exist and their auth requirements
 - What database changes were made
 - How to test the feature
@@ -48,7 +48,7 @@ The **code-reviewer** agent is instructed to read `docs/features/` BEFORE starti
 
 Each feature doc MUST include:
 - [ ] Overview (what and why)
-- [ ] Affected Nx projects
+- [ ] Affected workspace packages
 - [ ] Key files with paths
 - [ ] API endpoints with auth roles
 - [ ] Database changes
